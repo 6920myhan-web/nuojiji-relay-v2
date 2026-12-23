@@ -16,7 +16,7 @@ test('complete Gemini endpoint is not duplicated and query parameters survive', 
     const input = 'https://proxy.example/v1beta/models/gemini-2.5-flash:generateContent?key=test-key';
     assert.equal(
         buildChatEndpoint(input, { model: 'gemini-2.5-flash', stream: true }),
-        'https://proxy.example/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=test-key',
+        'https://proxy.example/v1beta/models/gemini-2.5-flash:streamGenerateContent?key=test-key&alt=sse',
     );
     assert.equal(isGeminiNativeUrl(input), true);
 });
