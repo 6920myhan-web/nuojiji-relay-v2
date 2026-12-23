@@ -120,8 +120,12 @@ export async function runChatToolLoop(mcpToolServers, messages, aiSettings, ctx 
         : useSec ? (aiSettings.secondaryApiModel || aiSettings.mainApiModel) : aiSettings?.mainApiModel;
     if (!apiUrl || !apiKey) return '';
 
-    const forceAnthropic = !!aiSettings?.forceAnthropicFormat;
-    const forceGemini = !!aiSettings?.forceGeminiFormat;
+    const forceAnthropic = !!(useSec
+        ? (aiSettings?.secondaryForceAnthropicFormat ?? aiSettings?.forceAnthropicFormat)
+        : aiSettings?.forceAnthropicFormat);
+    const forceGemini = !!(useSec
+        ? (aiSettings?.secondaryForceGeminiFormat ?? aiSettings?.forceGeminiFormat)
+        : aiSettings?.forceGeminiFormat);
     assertSafeApiUrl(apiUrl);
     const chatUrl = buildChatEndpoint(apiUrl, { forceAnthropicFormat: forceAnthropic, forceGeminiFormat: forceGemini, model, stream: false });
     const gemini = isGeminiNativeUrl(chatUrl) || forceGemini;
