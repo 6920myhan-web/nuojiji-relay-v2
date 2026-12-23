@@ -22,3 +22,5 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           find . -path './node_modules' -prune -o -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run MCP adapter regression tests
+        run: node --test
