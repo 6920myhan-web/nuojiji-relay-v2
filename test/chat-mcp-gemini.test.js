@@ -28,6 +28,7 @@ test('Gemini schema adapter converts nested JSON Schema types', () => {
         properties: {
             query: { type: 'string', description: 'Search phrase' },
             limit: { type: 'integer', enum: [5, 10] },
+            sort: { type: 'string', enum: ['newest', 'popular'] },
             tags: { type: 'array', items: { type: 'string' } },
             filters: {
                 type: 'object',
@@ -40,7 +41,8 @@ test('Gemini schema adapter converts nested JSON Schema types', () => {
         required: ['query'],
         properties: {
             query: { type: 'STRING', description: 'Search phrase' },
-            limit: { type: 'INTEGER', enum: [5, 10] },
+            limit: { type: 'INTEGER' },
+            sort: { type: 'STRING', enum: ['newest', 'popular'] },
             tags: { type: 'ARRAY', items: { type: 'STRING' } },
             filters: {
                 type: 'OBJECT',
