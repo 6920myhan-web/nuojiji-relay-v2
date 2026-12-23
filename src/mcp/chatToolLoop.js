@@ -67,7 +67,7 @@ async function execute({ name, args, tools, serversById, actor }) {
 
 // Gemini 原生 FunctionDeclaration 使用 OpenAPI Schema，但 type 必须转换为大写枚举，
 // 并只保留 Gemini GenerateContent 接受的字段。
-function toGeminiSchema(schema) {
+export function toGeminiSchema(schema) {
     if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return { type: 'OBJECT', properties: {} };
     const out = {};
     const type = String(schema.type || (schema.properties ? 'object' : 'object')).toUpperCase();
@@ -84,7 +84,7 @@ function toGeminiSchema(schema) {
     return out;
 }
 
-function toGeminiTools(mcpTools) {
+export function toGeminiTools(mcpTools) {
     return [{
         functionDeclarations: mcpTools.map(t => ({
             name: t.namespacedName,
