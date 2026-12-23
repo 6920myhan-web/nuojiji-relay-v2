@@ -57,7 +57,8 @@ async function execute({ name, args, tools, serversById, actor }) {
         assertSafeApiUrl(server.url);
         const result = await callTool(server, resolved.toolName, finalArgs, { timeoutMs: TOOL_TIMEOUT_MS });
         const text = mcpContentToText(result.content);
-        return result.isError ? `Tool error: ${text}` : text;
+        const clipped = text.length > 12000 ? text.slice(0, 12000) + '\n...[tool result truncated]' : text;
+        return result.isError ? `Tool error: ${clipped}` : clipped;
     } catch (e) {
         return `Tool call failed: ${e?.message || e}`;
     }
