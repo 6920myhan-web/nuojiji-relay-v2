@@ -27,6 +27,7 @@ import { registerNoticeRoutes } from './push/noticeRoutes.js';
 import { normalizeSendCap, normalizeSendTimes } from './proactive/sendCap.js';
 import { mergeIncomingWindow } from './proactive/windowMerge.js';
 import { normalizeRandomSlots } from './util/randomSlots.js';
+import { assertSafeApiUrl } from './ai/requestBuilder.js';
 
 const VERSION = '1.4.1';
 // 這版中繼認得的功能模組（App「雲端功能」頁據此提示哪些要更新中繼）
@@ -141,6 +142,7 @@ export function createApp() {
     // 以下全部要鉴权
     app.use('/avatar', requireSecret); // POST /avatar 写入要鉴权（GET /avatar/:key 上面已公开放行）
     app.use('/generate', requireSecret);
+    app.use('/mcp/*', requireSecret);
     app.use('/outbox', requireSecret);
     app.use('/ack', requireSecret);
     app.use('/api/push/subscribe', requireSecret);
@@ -239,6 +241,66 @@ export function createApp() {
             'Cache-Control': 'no-store',
             'X-Accel-Buffering': 'no', // 反代（nginx 等）别缓冲，空格要即时到手机
         });
+    });
+
+    // 普通聊天 MCP 配置：App 没有 MCP 管理界面时，由用户通过 Relay 密钥单独注册一次。
+    // 配置只存自有 Relay 的 KV，不回传 auth.value；enabledTools 必须显式给出，默认拒绝全量工具。
+    app.post('/mcp/config', async (c) => {
+        let body;
+        try { body = await c.req.json(); } catch { return c.json({ error: 'invalid json' }, 400); }
+        const servers = body?.servers;
+        if (!Array.isArray(servers) || servers.length === 0 || servers.length > MCP_SERVERS_MAX_COUNT) {
+            return c.json({ error: `servers must be a non-empty array (max ${MCP_SERVERS_MAX_COUNT})` }, 400);
+        }
+        let size = 0;
+        try { size = new TextEncoder().encode(JSON.stringify(servers)).length; } catch { return c.json({ error: 'servers must be JSON serializable' }, 400); }
+        if (size > MCP_SERVERS_MAX_BYTES) return c.json({ error: 'MCP servers config exceeds 1 MiB' }, 413);
+
+        const xhsReadOnly = new Set([
+            'xhs_auth_status', 'xhs_discover_feeds', 'xhs_search_note', 'xhs_get_note_detail',
+            'xhs_get_self_profile', 'xhs_get_public_profile', 'xhs_get_author_notes',
+            'xhs_list_favorites', 'xhs_search_topics', 'xhs_get_user_notes', 'xhs_get_note_stats',
+        ]);
+        const seen = new Set();
+        for (const server of servers) {
+            if (!server || typeof server !== 'object' || !server.id || !server.name || typeof server.url !== 'string') {
+                return c.json({ error: 'each server requires id, name and url' }, 400);
+            }
+            if (seen.has(String(server.id))) return c.json({ error: 'duplicate MCP server id' }, 400);
+            seen.add(String(server.id));
+            try {
+                const url = new URL(server.url);
+                if (url.protocol !== 'https:') return c.json({ error: 'MCP server URL must use HTTPS' }, 400);
+                assertSafeApiUrl(server.url);
+            } catch (e) {
+                return c.json({ error: `unsafe or invalid MCP server URL: ${e?.message || e}` }, 400);
+            }
+            if (!Array.isArray(server.cachedTools) || server.cachedTools.length === 0 || !Array.isArray(server.enabledTools) || server.enabledTools.length === 0) {
+                return c.json({ error: 'each server requires cachedTools and a non-empty enabledTools read-only allowlist' }, 400);
+            }
+            const available = new Set(server.cachedTools.map(t => t?.name).filter(Boolean));
+            if (server.enabledTools.some(name => typeof name !== 'string' || !available.has(name))) {
+                return c.json({ error: `enabledTools contains an unknown tool on server ${server.name}` }, 400);
+            }
+            if (server.enabledTools.some(name => /^xhs_/i.test(name) && !xhsReadOnly.has(name))) {
+                return c.json({ error: `XHS write/login tools are blocked on server ${server.name}` }, 400);
+            }
+            const auth = server.auth || { type: 'none' };
+            if (!['none', 'bearer', 'header'].includes(auth.type)) return c.json({ error: 'unsupported MCP auth type' }, 400);
+            if (auth.type === 'bearer' && (typeof auth.value !== 'string' || !auth.value || auth.value.length > 8192)) return c.json({ error: 'invalid bearer auth value' }, 400);
+            if (auth.type === 'header' && (!/^[A-Za-z0-9-]{1,64}$/.test(auth.headerName || '') || typeof auth.value !== 'string' || !auth.value || auth.value.length > 8192)) {
+                return c.json({ error: 'invalid custom header auth' }, 400);
+            }
+        }
+        const { kv } = await getStores(c.env);
+        await kv.put('mcp:chat:servers', JSON.stringify(servers));
+        return c.json({ ok: true, serverCount: servers.length, enabledToolCount: servers.reduce((n, s) => n + s.enabledTools.length, 0) });
+    });
+
+    app.delete('/mcp/config', async (c) => {
+        const { kv } = await getStores(c.env);
+        await kv.delete('mcp:chat:servers');
+        return c.json({ ok: true, deleted: true });
     });
 
     app.get('/outbox', async (c) => {
