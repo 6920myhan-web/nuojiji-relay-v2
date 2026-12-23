@@ -55,6 +55,14 @@ function looksLikeGeminiNativeBase(apiUrl) {
 
 function buildGeminiNativeEndpoint(apiUrl, model, stream) {
     let base = String(apiUrl || '').replace(/\/+$/, '');
+    // 已经填写完整的原生 endpoint 时，只切换流式动作，避免重复拼接 /v1beta/models/...。
+    const existing = base.match(/^(.*\\/models\\/[^:]+):(?:stream)?generateContent(?:\\?(.*))?$/i);
+    if (existing) {
+        const extraQuery = (existing[2] || '').split('&').filter(Boolean).filter(p => !/^alt=sse$/i.test(p));
+        const suffix = stream ? 'streamGenerateContent' : 'generateContent';
+        if (stream) extraQuery.push('alt=sse');
+        return `${existing[1]}:${suffix}${extraQuery.length ? `?${extraQuery.join('&')}` : ''}`;
+    }
     // Vertex AI 裸域名：原生路径是 /v1/publishers/google/models/{模型}:generateContent
     // （服务账号在 aiCaller 出口处再补成 /v1/projects/{项目}/locations/{区域}/...；Express 模式 API Key 直接用）
     if (isVertexHost(base) && !/\/projects\//.test(base)) {
