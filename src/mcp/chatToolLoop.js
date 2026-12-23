@@ -73,7 +73,8 @@ export function toGeminiSchema(schema) {
     const type = String(schema.type || (schema.properties ? 'object' : 'object')).toUpperCase();
     if (['STRING', 'INTEGER', 'NUMBER', 'BOOLEAN', 'ARRAY', 'OBJECT'].includes(type)) out.type = type;
     if (typeof schema.description === 'string') out.description = schema.description;
-    if (Array.isArray(schema.enum)) out.enum = schema.enum;
+    // Gemini Schema.enum is string-valued; dropping numeric enums avoids a provider-side 400.
+    if (Array.isArray(schema.enum) && schema.enum.every(value => typeof value === 'string')) out.enum = schema.enum;
     if (Array.isArray(schema.required)) out.required = schema.required;
     if (typeof schema.nullable === 'boolean') out.nullable = schema.nullable;
     if (type === 'ARRAY') out.items = toGeminiSchema(schema.items || { type: 'string' });
