@@ -69,19 +69,30 @@ async function execute({ name, args, tools, serversById, actor }) {
 // 并只保留 Gemini GenerateContent 接受的字段。
 export function toGeminiSchema(schema) {
     if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return { type: 'OBJECT', properties: {} };
+    if (!schema.type && Array.isArray(schema.anyOf)) {
+        return { anyOf: schema.anyOf.map(toGeminiSchema) };
+    }
     const out = {};
     const type = String(schema.type || (schema.properties ? 'object' : 'object')).toUpperCase();
     if (['STRING', 'INTEGER', 'NUMBER', 'BOOLEAN', 'ARRAY', 'OBJECT'].includes(type)) out.type = type;
     if (typeof schema.description === 'string') out.description = schema.description;
-    // Gemini Schema.enum is string-valued; dropping numeric enums avoids a provider-side 400.
-    if (Array.isArray(schema.enum) && schema.enum.every(value => typeof value === 'string')) out.enum = schema.enum;
-    if (Array.isArray(schema.required)) out.required = schema.required;
+    if (typeof schema.format === 'string') out.format = schema.format;
+    // Gemini Schema.enum is string-valued; non-string JSON Schema enums are omitted.
+    if (Array.isArray(schema.enum) && schema.enum.length > 0 && schema.enum.every(value => typeof value === 'string' && value.length > 0)) out.enum = schema.enum;
+    if (Array.isArray(schema.required)) out.required = schema.required.filter(value => typeof value === 'string' && value.length > 0);
     if (typeof schema.nullable === 'boolean') out.nullable = schema.nullable;
+    if (typeof schema.minimum === 'number') out.minimum = schema.minimum;
+    if (typeof schema.maximum === 'number') out.maximum = schema.maximum;
+    if (typeof schema.pattern === 'string') out.pattern = schema.pattern;
+    for (const key of ['minItems', 'maxItems', 'minLength', 'maxLength']) {
+        if (Number.isInteger(schema[key]) && schema[key] >= 0) out[key] = String(schema[key]);
+    }
     if (type === 'ARRAY') out.items = toGeminiSchema(schema.items || { type: 'string' });
     if (type === 'OBJECT') {
         const properties = schema.properties && typeof schema.properties === 'object' ? schema.properties : {};
         out.properties = Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, toGeminiSchema(value)]));
     }
+    if (Array.isArray(schema.anyOf)) out.anyOf = schema.anyOf.map(toGeminiSchema);
     return out;
 }
 
