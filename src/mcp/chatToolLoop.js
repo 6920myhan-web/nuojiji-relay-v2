@@ -74,7 +74,7 @@ export function toGeminiSchema(schema) {
     }
     const out = {};
     const type = String(schema.type || (schema.properties ? 'object' : 'object')).toUpperCase();
-    if (['STRING', 'INTEGER', 'NUMBER', 'BOOLEAN', 'ARRAY', 'OBJECT'].includes(type)) out.type = type;
+    if (['STRING', 'INTEGER', 'NUMBER', 'BOOLEAN', 'ARRAY', 'OBJECT', 'NULL'].includes(type)) out.type = type;
     if (typeof schema.description === 'string') out.description = schema.description;
     if (typeof schema.format === 'string') out.format = schema.format;
     // Gemini Schema.enum is string-valued; non-string JSON Schema enums are omitted.
@@ -84,7 +84,9 @@ export function toGeminiSchema(schema) {
     if (typeof schema.minimum === 'number') out.minimum = schema.minimum;
     if (typeof schema.maximum === 'number') out.maximum = schema.maximum;
     if (typeof schema.pattern === 'string') out.pattern = schema.pattern;
-    for (const key of ['minItems', 'maxItems', 'minLength', 'maxLength']) {
+    if (typeof schema.title === 'string') out.title = schema.title;
+    if (Array.isArray(schema.propertyOrdering)) out.propertyOrdering = schema.propertyOrdering.filter(value => typeof value === 'string');
+    for (const key of ['minItems', 'maxItems', 'minLength', 'maxLength', 'minProperties', 'maxProperties']) {
         if (Number.isInteger(schema[key]) && schema[key] >= 0) out[key] = String(schema[key]);
     }
     if (type === 'ARRAY') out.items = toGeminiSchema(schema.items || { type: 'string' });
