@@ -37,5 +37,5 @@ The configuration is stored in the Relay's KV under one global key and applies t
 - Tool results are inserted as factual source material for the main model response.
 - Tool routing failures are non-fatal; normal chat generation continues.
 - Only explicitly enabled tools are exposed to the model.
-- This bridge currently supports OpenAI-compatible chat-completions tool calling and Anthropic Messages tool calling. Gemini-native `generateContent` function calling is not implemented here.
+- This bridge supports OpenAI-compatible chat-completions, Anthropic Messages, and Gemini-native `generateContent` function calling. Gemini function declarations are converted from MCP JSON Schema, and returned function-call parts (including thought signatures) are preserved for follow-up turns.
 - When MCP servers are configured, the router makes an additional model request for each ordinary chat generation. Configure a dedicated MCP/router model in AI settings if desired.
