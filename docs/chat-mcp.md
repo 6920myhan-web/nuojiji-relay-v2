@@ -14,7 +14,7 @@ Send an authenticated request to `POST /mcp/config`:
       "name": "XiaoHongShu",
       "url": "https://your-public-mcp-host.example/mcp",
       "auth": { "type": "bearer", "value": "YOUR_MCP_BEARER_TOKEN" },
-      "enabledTools": ["xhs_auth_status", "xhs_search_note"],
+      "enabledTools": ["xhs_search_note"],
       "cachedTools": [
         {
           "name": "xhs_search_note",
