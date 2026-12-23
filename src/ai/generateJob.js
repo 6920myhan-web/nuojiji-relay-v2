@@ -44,7 +44,7 @@ export async function runGenerateJob(env, payload, { waitUntil } = {}) {
             const mcpServers = await kv.get('mcp:chat:servers', { type: 'json' });
             if (Array.isArray(mcpServers) && mcpServers.length) {
                 const enrichment = await runChatToolLoop(mcpServers, messages, settings, {
-                    userId: meta?.userId, characterId: meta?.charId,
+                    userId: payload.meta?.userId, characterId: payload.meta?.charId,
                 });
                 if (enrichment) {
                     generationMessages = Array.isArray(messages) ? messages.map(m => ({ ...m })) : [];
