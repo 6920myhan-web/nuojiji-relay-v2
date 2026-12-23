@@ -8,6 +8,8 @@
 
 import { createOutboxStore } from '../store/outboxStore.js';
 import { createSubStore } from '../store/subStore.js';
+import { createKvStore } from '../store/kvStore.js';
+import { runChatToolLoop } from '../mcp/chatToolLoop.js';
 import { runGeneration } from './aiCaller.js';
 import { dispatchPush } from '../push/pushSender.js';
 import { makeMessageId, nowMs, extractPushBodies } from '../util/ids.js';
@@ -34,7 +36,33 @@ export async function runGenerateJob(env, payload, { waitUntil } = {}) {
     const { requestId, inboxId, settings, messages, maxTokens } = payload;
     let item;
     try {
-        const { content, reasoning } = await runGeneration(settings, messages, maxTokens);
+        // 普通聊天按需使用 MCP：配置由 POST /mcp/config 单独注册，避免依赖未开源的手机端 MCP 管理界面。
+        // 无配置、无工具或路由判断失败时静默降级，原有聊天生成照常进行。
+        let generationMessages = messages;
+        try {
+            const kv = await createKvStore(env);
+            const mcpServers = await kv.get('mcp:chat:servers', { type: 'json' });
+            if (Array.isArray(mcpServers) && mcpServers.length) {
+                const enrichment = await runChatToolLoop(mcpServers, messages, settings, {
+                    userId: payload.meta?.userId, characterId: payload.meta?.charId,
+                });
+                if (enrichment) {
+                    generationMessages = Array.isArray(messages) ? messages.map(m => ({ ...m })) : [];
+                    const systemIndex = generationMessages.findIndex(m => m?.role === 'system');
+                    if (systemIndex >= 0 && typeof generationMessages[systemIndex].content === 'string') {
+                        generationMessages[systemIndex] = {
+                            ...generationMessages[systemIndex],
+                            content: generationMessages[systemIndex].content + '\n\n' + enrichment,
+                        };
+                    } else {
+                        generationMessages.unshift({ role: 'system', content: enrichment });
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('[generate] MCP enrichment skipped:', e?.message || e);
+        }
+        const { content, reasoning } = await runGeneration(settings, generationMessages, maxTokens);
         item = buildOutboxItem(payload, { content, reasoning });
     } catch (e) {
         item = buildOutboxItem(payload, { error: String(e?.message || e) });
