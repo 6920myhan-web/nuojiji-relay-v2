@@ -56,7 +56,7 @@ function looksLikeGeminiNativeBase(apiUrl) {
 function buildGeminiNativeEndpoint(apiUrl, model, stream) {
     let base = String(apiUrl || '').replace(/\/+$/, '');
     // 已经填写完整的原生 endpoint 时，只切换流式动作，避免重复拼接 /v1beta/models/...。
-    const existing = base.match(/^(.*\\/models\\/[^:]+):(?:stream)?generateContent(?:\\?(.*))?$/i);
+    const existing = base.match(/^(.*\/models\/[^:]+):(?:stream)?generateContent(?:\?(.*))?$/i);
     if (existing) {
         const extraQuery = (existing[2] || '').split('&').filter(Boolean).filter(p => !/^alt=sse$/i.test(p));
         const suffix = stream ? 'streamGenerateContent' : 'generateContent';
